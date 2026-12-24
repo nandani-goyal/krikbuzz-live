@@ -1,6 +1,7 @@
 import { Match } from '../models/Match.js';
 import { Ball } from '../models/Ball.js';
 import { generateMatchScript, TEAMS } from './matchScript.js';
+import { broadcastBall } from '../ws/ballSocket.js';
 
 const MATCH_ID = 'demo';
 const BALL_INTERVAL_MS = 2500;
@@ -32,6 +33,8 @@ export async function bowlNextBall() {
       cycle: state.cycle,
       ...template,
     });
+
+    broadcastBall(ball.toObject());
 
     await Match.updateOne(
       { matchId: MATCH_ID },

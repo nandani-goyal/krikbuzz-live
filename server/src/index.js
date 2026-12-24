@@ -1,3 +1,7 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
 import mongoose from 'mongoose';
@@ -6,6 +10,7 @@ import authRoutes from './routes/auth.js';
 import matchRoutes from './routes/matches.js';
 import { seedAdmin } from './seed/admin.js';
 import { startSimulator } from './simulator/demoSimulator.js';
+import { setupBallSocket } from './ws/ballSocket.js';
 
 const app = express();
 
@@ -19,6 +24,16 @@ app.get('/api/health', (_req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/matches', matchRoutes);
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const clientDist = path.resolve(__dirname, '../../client/dist');
+
+if (fs.existsSync(clientDist)) {
+  app.use(express.static(clientDist));
+  app.get('/{*splat}', (_req, res) => {
+    res.sendFile(path.join(clientDist, 'index.html'));
+  });
+}
+
 async function start() {
   await mongoose.connect(env.MONGODB_URI);
   console.log('Connected to MongoDB');
@@ -26,7 +41,10 @@ async function start() {
   await seedAdmin();
   await startSimulator();
 
-  app.listen(env.PORT, () => {
+  const server = http.createServer(app);
+  setupBallSocket(server);
+
+  server.listen(env.PORT, () => {
     console.log(`Server listening on http://localhost:${env.PORT}`);
   });
 }
