@@ -1,0 +1,23 @@
+import dotenv from 'dotenv';
+import { z } from 'zod';
+
+dotenv.config();
+
+const envSchema = z.object({
+  PORT: z.coerce.number().int().positive().default(4000),
+  MONGODB_URI: z.string().min(1).default('mongodb://127.0.0.1:27017/krikbuzz-live'),
+  JWT_SECRET: z.string().min(1).default('dev-secret-change-in-prod'),
+  JWT_EXPIRES_IN: z.string().min(1).default('7d'),
+  ADMIN_EMAIL: z.string().email().default('admin@krikbuzz.local'),
+  ADMIN_PASSWORD: z.string().min(6).default('admin123456'),
+  ADMIN_NAME: z.string().min(1).default('Admin'),
+});
+
+const parsed = envSchema.safeParse(process.env);
+
+if (!parsed.success) {
+  console.error('Invalid environment variables:', parsed.error.flatten().fieldErrors);
+  process.exit(1);
+}
+
+export const env = parsed.data;
