@@ -1,7 +1,12 @@
 import { Match } from '../models/Match.js';
 import { Ball } from '../models/Ball.js';
 import { generateMatchScript, TEAMS } from './matchScript.js';
-import { broadcastBall } from '../ws/ballSocket.js';
+import { broadcastBall, broadcastLeaderboard } from '../ws/ballSocket.js';
+import {
+  getLeaderboard,
+  settleOver,
+  settlePendingPredictions,
+} from '../scoring/scorePredictions.js';
 
 const MATCH_ID = 'demo';
 const BALL_INTERVAL_MS = 2500;
@@ -17,6 +22,25 @@ let state = {
 
 let timer = null;
 let bowlingPromise = null;
+
+export function getOpenOver() {
+  if (state.scriptIndex === 0) {
+    return { cycle: state.cycle, innings: 1, over: 1 };
+  }
+
+  const prev = script[state.scriptIndex - 1];
+  const next = script[state.scriptIndex];
+
+  if (prev.innings === 1 && next.innings === 2) {
+    return { cycle: state.cycle, innings: 2, over: 1 };
+  }
+
+  return {
+    cycle: state.cycle,
+    innings: prev.innings,
+    over: prev.over + 1,
+  };
+}
 
 export async function bowlNextBall() {
   // Serialize concurrent calls from the interval timer and manual admin endpoint.
@@ -48,11 +72,33 @@ export async function bowlNextBall() {
       });
     }
 
+    const currentCycle = state.cycle;
+    const isLegal = template.extras.wide === 0 && template.extras.noBall === 0;
+
     state.seq += 1;
     state.scriptIndex += 1;
+    let cycleEnded = false;
     if (state.scriptIndex >= script.length) {
       state.scriptIndex = 0;
       state.cycle += 1;
+      cycleEnded = true;
+    }
+
+    const nextTemplate = script[state.scriptIndex];
+    const inningsEnded = cycleEnded || nextTemplate.innings !== template.innings;
+    const overCompleted = isLegal && template.totals.legalBalls % 6 === 0;
+
+    if (overCompleted || inningsEnded) {
+      const settled = await settleOver(
+        MATCH_ID,
+        currentCycle,
+        template.innings,
+        template.over
+      );
+      if (settled) {
+        const leaderboard = await getLeaderboard(MATCH_ID);
+        broadcastLeaderboard(MATCH_ID, leaderboard);
+      }
     }
 
     return ball;
@@ -91,6 +137,8 @@ export async function startSimulator() {
     state.scriptIndex = lastBall.seq % script.length;
     state.cycle = state.scriptIndex === 0 ? lastBall.cycle + 1 : lastBall.cycle;
   }
+
+  await settlePendingPredictions(MATCH_ID, getOpenOver());
 
   if (timer) {
     clearInterval(timer);

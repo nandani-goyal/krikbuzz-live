@@ -27,6 +27,34 @@ export function broadcastBall(ball) {
   }
 }
 
+export function broadcastLeaderboard(matchId, leaderboard) {
+  const payload = JSON.stringify({
+    type: 'leaderboard',
+    leaderboard,
+  });
+
+  for (const client of clients) {
+    if (client.matchId !== matchId || client.ws.readyState !== WebSocket.OPEN) {
+      continue;
+    }
+    client.ws.send(payload);
+  }
+}
+
+export function broadcastChat(matchId, message) {
+  const payload = JSON.stringify({
+    type: 'chat',
+    message,
+  });
+
+  for (const client of clients) {
+    if (client.matchId !== matchId || client.ws.readyState !== WebSocket.OPEN) {
+      continue;
+    }
+    client.ws.send(payload);
+  }
+}
+
 export function setupBallSocket(server) {
   const wss = new WebSocketServer({ server, path: '/ws' });
 

@@ -11,6 +11,10 @@ const envSchema = z.object({
   ADMIN_EMAIL: z.string().email().default('admin@krikbuzz.local'),
   ADMIN_PASSWORD: z.string().min(6).default('admin123456'),
   ADMIN_NAME: z.string().min(1).default('Admin'),
+  GEMINI_API_KEY: z.string().optional(),
+  GEMINI_MODEL: z.string().min(1).default('gemini-3.5-flash-lite'),
+  GROQ_API_KEY: z.string().optional(),
+  GROQ_MODEL: z.string().min(1).default('llama-3.1-8b-instant'),
 });
 
 const parsed = envSchema.safeParse(process.env);

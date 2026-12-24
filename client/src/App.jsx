@@ -2,6 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Scoreboard } from './components/Scoreboard.jsx';
 import { BallFeed } from './components/BallFeed.jsx';
 import { AuthPanel } from './components/AuthPanel.jsx';
+import { PredictionCard } from './components/PredictionCard.jsx';
+import { Leaderboard } from './components/Leaderboard.jsx';
+import { ChatPanel } from './components/ChatPanel.jsx';
+import { usePredictions } from './hooks/usePredictions.js';
+import { useChat } from './hooks/useChat.js';
 import { mergeBall } from './utils/cricket.js';
 
 function loadStoredUser() {
@@ -20,6 +25,8 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [user, setUser] = useState(loadStoredUser);
+  const [wsLeaderboard, setWsLeaderboard] = useState(null);
+  const [wsChatMessage, setWsChatMessage] = useState(null);
 
   const lastSeqRef = useRef(0);
 
@@ -66,6 +73,10 @@ export default function App() {
               lastSeqRef.current = msg.seq;
             }
             setBalls((prev) => mergeBall(prev, msg.ball));
+          } else if (msg.type === 'leaderboard' && Array.isArray(msg.leaderboard)) {
+            setWsLeaderboard(msg.leaderboard);
+          } else if (msg.type === 'chat' && msg.message) {
+            setWsChatMessage(msg.message);
           }
         } catch {
           // Ignore malformed frames.
@@ -108,6 +119,8 @@ export default function App() {
   }
 
   const latestBall = balls.length > 0 ? balls[balls.length - 1] : null;
+  const predictions = usePredictions('demo', latestBall, wsLeaderboard);
+  const chat = useChat('demo', wsChatMessage);
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
@@ -122,6 +135,21 @@ export default function App() {
 
       <main className="mx-auto max-w-2xl space-y-4 px-4 py-4">
         <Scoreboard match={match} latestBall={latestBall} status={status} />
+        <PredictionCard
+          openOver={predictions.openOver}
+          submitted={predictions.submitted}
+          predictionState={predictions.predictionState}
+          statusMessage={predictions.statusMessage}
+          submitting={predictions.submitting}
+          onSubmit={predictions.submitPrediction}
+        />
+        <Leaderboard leaderboard={predictions.leaderboard} />
+        <ChatPanel
+          messages={chat.messages}
+          error={chat.error}
+          sending={chat.sending}
+          onSend={chat.sendMessage}
+        />
         <BallFeed balls={balls} loading={loading} error={error} />
         <AuthPanel user={user} onAuthSuccess={handleAuthSuccess} onLogout={handleLogout} />
       </main>

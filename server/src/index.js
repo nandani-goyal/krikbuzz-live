@@ -8,6 +8,9 @@ import mongoose from 'mongoose';
 import { env } from './config/env.js';
 import authRoutes from './routes/auth.js';
 import matchRoutes from './routes/matches.js';
+import predictionRoutes from './routes/predictions.js';
+import leaderboardRoutes from './routes/leaderboard.js';
+import chatRoutes from './routes/chat.js';
 import { seedAdmin } from './seed/admin.js';
 import { startSimulator } from './simulator/demoSimulator.js';
 import { setupBallSocket } from './ws/ballSocket.js';
@@ -23,6 +26,9 @@ app.get('/api/health', (_req, res) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api/matches', matchRoutes);
+app.use('/api/matches/:id/predictions', predictionRoutes);
+app.use('/api/matches/:id/leaderboard', leaderboardRoutes);
+app.use('/api/matches/:id/chat', chatRoutes);
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const clientDist = path.resolve(__dirname, '../../client/dist');
