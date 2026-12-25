@@ -5,8 +5,10 @@ import { AuthPanel } from './components/AuthPanel.jsx';
 import { PredictionCard } from './components/PredictionCard.jsx';
 import { Leaderboard } from './components/Leaderboard.jsx';
 import { ChatPanel } from './components/ChatPanel.jsx';
+import { AskPanel } from './components/AskPanel.jsx';
 import { usePredictions } from './hooks/usePredictions.js';
 import { useChat } from './hooks/useChat.js';
+import { useAsk } from './hooks/useAsk.js';
 import { mergeBall } from './utils/cricket.js';
 
 function loadStoredUser() {
@@ -121,6 +123,7 @@ export default function App() {
   const latestBall = balls.length > 0 ? balls[balls.length - 1] : null;
   const predictions = usePredictions('demo', latestBall, wsLeaderboard);
   const chat = useChat('demo', wsChatMessage);
+  const ask = useAsk('demo');
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
@@ -149,6 +152,12 @@ export default function App() {
           error={chat.error}
           sending={chat.sending}
           onSend={chat.sendMessage}
+        />
+        <AskPanel
+          answer={ask.answer}
+          error={ask.error}
+          asking={ask.asking}
+          onAsk={ask.askQuestion}
         />
         <BallFeed balls={balls} loading={loading} error={error} />
         <AuthPanel user={user} onAuthSuccess={handleAuthSuccess} onLogout={handleLogout} />
