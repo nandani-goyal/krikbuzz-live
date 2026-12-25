@@ -1,4 +1,4 @@
-import { WebSocket } from 'ws';
+const { WebSocket } = require('../server/node_modules/ws');
 
 const targetUrl = process.argv[2] || 'ws://localhost:4000/ws?matchId=demo&since=0';
 const CLIENT_COUNT = 50;

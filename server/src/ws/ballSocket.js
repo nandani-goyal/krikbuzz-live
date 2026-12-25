@@ -55,6 +55,21 @@ export function broadcastChat(matchId, message) {
   }
 }
 
+export function broadcastCommentary(matchId, ballSeq, text) {
+  const payload = JSON.stringify({
+    type: 'commentary',
+    ballSeq,
+    text,
+  });
+
+  for (const client of clients) {
+    if (client.matchId !== matchId || client.ws.readyState !== WebSocket.OPEN) {
+      continue;
+    }
+    client.ws.send(payload);
+  }
+}
+
 export function setupBallSocket(server) {
   const wss = new WebSocketServer({ server, path: '/ws' });
 

@@ -1,12 +1,21 @@
 import { Match } from '../models/Match.js';
 import { Ball } from '../models/Ball.js';
 import { generateMatchScript, TEAMS } from './matchScript.js';
-import { broadcastBall, broadcastLeaderboard } from '../ws/ballSocket.js';
+import {
+  broadcastBall,
+  broadcastCommentary,
+  broadcastLeaderboard,
+} from '../ws/ballSocket.js';
 import {
   getLeaderboard,
   settleOver,
   settlePendingPredictions,
 } from '../scoring/scorePredictions.js';
+import {
+  getCachedCommentary,
+  scheduleUpcomingBatch,
+} from '../commentary/commentaryService.js';
+import { buildTemplateCommentary } from '../commentary/templateCommentary.js';
 
 const MATCH_ID = 'demo';
 const BALL_INTERVAL_MS = 2500;
@@ -50,15 +59,28 @@ export async function bowlNextBall() {
 
   bowlingPromise = (async () => {
     const template = script[state.scriptIndex];
+    const currentScriptIndex = state.scriptIndex;
+    const cachedCommentary = await getCachedCommentary(MATCH_ID, currentScriptIndex);
 
     const ball = await Ball.create({
       matchId: MATCH_ID,
       seq: state.seq,
       cycle: state.cycle,
       ...template,
+      commentary: cachedCommentary,
     });
 
     broadcastBall(ball.toObject());
+    scheduleUpcomingBatch(MATCH_ID, script, (currentScriptIndex + 1) % script.length);
+
+    if (!cachedCommentary) {
+      const fallbackText = buildTemplateCommentary(template);
+      Ball.updateOne({ _id: ball._id }, { $set: { commentary: fallbackText } })
+        .then(() => {
+          broadcastCommentary(MATCH_ID, ball.seq, fallbackText);
+        })
+        .catch(() => {});
+    }
 
     await Match.updateOne(
       { matchId: MATCH_ID },
