@@ -12,6 +12,7 @@ import { EntryTransition } from './components/EntryTransition.jsx';
 import { usePredictions } from './hooks/usePredictions.js';
 import { useChat } from './hooks/useChat.js';
 import { useAsk } from './hooks/useAsk.js';
+import { usePushAlerts } from './hooks/usePushAlerts.js';
 import { mergeBall } from './utils/cricket.js';
 
 function loadStoredUser() {
@@ -36,9 +37,58 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('feed');
   const [announcement, setAnnouncement] = useState('');
   const [showIntro, setShowIntro] = useState(false);
+  const [isOffline, setIsOffline] = useState(
+    typeof navigator !== 'undefined' ? !navigator.onLine : false
+  );
+  const [lastUpdatedAt, setLastUpdatedAt] = useState(() => {
+    try {
+      const cached = JSON.parse(localStorage.getItem('krikbuzz_offline_cache') || 'null');
+      return cached?.updatedAt || null;
+    } catch {
+      return null;
+    }
+  });
   const shouldReduceMotion = useReducedMotion();
+  const pushAlerts = usePushAlerts();
 
   const lastSeqRef = useRef(0);
+
+  useEffect(() => {
+    const onOnline = () => setIsOffline(false);
+    const onOffline = () => setIsOffline(true);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+
+    try {
+      const cached = JSON.parse(localStorage.getItem('krikbuzz_offline_cache') || 'null');
+      if (cached?.balls?.length && balls.length === 0) {
+        setBalls(cached.balls);
+        if (cached.match) setMatch(cached.match);
+        setLoading(false);
+      }
+    } catch {
+      // Ignore corrupt cache.
+    }
+
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (balls.length === 0) return;
+    const updatedAt = new Date().toLocaleTimeString();
+    setLastUpdatedAt(updatedAt);
+    try {
+      localStorage.setItem(
+        'krikbuzz_offline_cache',
+        JSON.stringify({ match, balls: balls.slice(-30), updatedAt })
+      );
+    } catch {
+      // Ignore storage quota errors.
+    }
+  }, [balls, match]);
 
   useEffect(() => {
     fetch('/api/matches')
@@ -158,6 +208,15 @@ export default function App() {
       {showIntro && <EntryTransition onComplete={() => setShowIntro(false)} />}
       <Scoreboard match={match} balls={balls} latestBall={latestBall} status={status} />
 
+      {isOffline && (
+        <div
+          role="status"
+          className="mx-auto max-w-5xl px-4 pt-3 text-xs font-medium text-amber-300"
+        >
+          Offline, last updated at {lastUpdatedAt || 'earlier'}
+        </div>
+      )}
+
       <div aria-live="polite" className="sr-only">
         {announcement}
       </div>
@@ -209,6 +268,33 @@ export default function App() {
               onAsk={ask.askQuestion}
             />
           </div>
+
+          {pushAlerts.supported && (
+            <div className="rounded-xl border border-slate-800/80 bg-slate-900/60 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-slate-200">Alert me on wickets</span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={pushAlerts.enabled}
+                  disabled={pushAlerts.busy}
+                  onClick={pushAlerts.toggleAlerts}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-400 ${
+                    pushAlerts.enabled
+                      ? 'bg-lime-400 text-slate-950'
+                      : 'bg-slate-800 text-slate-300'
+                  }`}
+                >
+                  {pushAlerts.enabled ? 'On' : 'Off'}
+                </button>
+              </div>
+              {pushAlerts.message && (
+                <p role="status" className="mt-2 text-xs text-amber-300">
+                  {pushAlerts.message}
+                </p>
+              )}
+            </div>
+          )}
 
           <AuthPanel user={user} onAuthSuccess={handleAuthSuccess} onLogout={handleLogout} />
         </div>

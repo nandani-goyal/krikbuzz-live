@@ -12,6 +12,7 @@ import predictionRoutes from './routes/predictions.js';
 import leaderboardRoutes from './routes/leaderboard.js';
 import chatRoutes from './routes/chat.js';
 import askRoutes from './routes/ask.js';
+import pushRoutes from './routes/push.js';
 import { seedAdmin } from './seed/admin.js';
 import { startSimulator } from './simulator/demoSimulator.js';
 import { setupBallSocket } from './ws/ballSocket.js';
@@ -31,6 +32,7 @@ app.use('/api/matches/:id/predictions', predictionRoutes);
 app.use('/api/matches/:id/leaderboard', leaderboardRoutes);
 app.use('/api/matches/:id/chat', chatRoutes);
 app.use('/api/matches/:id/ask', askRoutes);
+app.use('/api/push', pushRoutes);
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const clientDist = path.resolve(__dirname, '../../client/dist');

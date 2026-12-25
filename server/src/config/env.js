@@ -15,6 +15,9 @@ const envSchema = z.object({
   GEMINI_MODEL: z.string().min(1).default('gemini-3.5-flash-lite'),
   GROQ_API_KEY: z.string().optional(),
   GROQ_MODEL: z.string().min(1).default('llama-3.1-8b-instant'),
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  VAPID_SUBJECT: z.string().default('mailto:admin@krikbuzz.local'),
 });
 
 const parsed = envSchema.safeParse(process.env);

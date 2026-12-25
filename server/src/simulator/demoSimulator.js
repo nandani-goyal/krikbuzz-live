@@ -8,6 +8,7 @@ import {
   broadcastSummary,
 } from '../ws/ballSocket.js';
 import { generateInningsSummary } from '../summary/inningsSummary.js';
+import { sendWicketPush } from '../push/pushService.js';
 import {
   getLeaderboard,
   settleOver,
@@ -73,6 +74,9 @@ export async function bowlNextBall() {
     });
 
     broadcastBall(ball.toObject());
+    if (template.wicket?.isWicket) {
+      sendWicketPush(ball.toObject()).catch(() => {});
+    }
     scheduleUpcomingBatch(MATCH_ID, script, (currentScriptIndex + 1) % script.length);
 
     if (!cachedCommentary) {
