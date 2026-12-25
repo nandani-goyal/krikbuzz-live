@@ -4,6 +4,16 @@ const BLOCKED_WORDS = [
   'bitch',
   'asshole',
   'bastard',
+  'idiot',
+  'stupid',
+  'moron',
+  'gadha',
+  'ullu',
+  'chirkut',
+  'bc',
+  'mc',
+  'bkl',
+  'bsdk',
   'madarchod',
   'behenchod',
   'bhenchod',
@@ -19,10 +29,12 @@ const BLOCKED_WORDS = [
   'laude',
 ];
 
+// Matches whole words even when separated by spaces or punctuation (e.g. "g a d h a", "b.c").
+const BLOCKED_PATTERNS = BLOCKED_WORDS.map((word) => {
+  const letters = word.split('').join('[\\s._-]*');
+  return new RegExp(`(?<![a-z0-9])${letters}(?![a-z0-9])`, 'i');
+});
+
 export function matchesBlocklist(text) {
-  const normalized = text.toLowerCase();
-  return BLOCKED_WORDS.some((word) => {
-    const pattern = new RegExp(`\\b${word}\\b`, 'i');
-    return pattern.test(normalized);
-  });
+  return BLOCKED_PATTERNS.some((pattern) => pattern.test(text));
 }

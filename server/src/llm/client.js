@@ -67,6 +67,7 @@ export async function generateText({
     const geminiText = await callGemini({ systemPrompt, userPrompt, maxTokens, timeoutMs });
     if (geminiText !== null) return geminiText;
   } catch (err) {
+    console.error(`[LLM:gemini model=${env.GEMINI_MODEL}] failed:`, err.message);
     lastError = err;
   }
 
@@ -74,6 +75,7 @@ export async function generateText({
     const groqText = await callGroq({ systemPrompt, userPrompt, maxTokens, timeoutMs });
     if (groqText !== null) return groqText;
   } catch (err) {
+    console.error(`[LLM:groq model=${env.GROQ_MODEL}] failed:`, err.message);
     lastError = err;
   }
 

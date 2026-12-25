@@ -1,28 +1,85 @@
+function pickVariant(variants, ball) {
+  const seed = (ball.over || 0) + (ball.totals?.legalBalls || 0) + (ball.runs || 0);
+  return variants[seed % variants.length];
+}
+
 export function buildTemplateCommentary(ball) {
   const { bowler, batter, runs, extras, wicket, totals } = ball;
 
   if (wicket?.isWicket) {
-    return `WICKET! ${bowler} dismisses ${batter} (${wicket.kind || 'out'}). Score ${totals.runs}/${totals.wickets}.`;
+    return pickVariant(
+      [
+        `WICKET! ${bowler} dismisses ${batter} (${wicket.kind || 'out'}). Score ${totals.runs}/${totals.wickets}.`,
+        `OUT! ${batter} has to walk back (${wicket.kind || 'out'}), ${bowler} strikes! ${totals.runs}/${totals.wickets}.`,
+        `Breakthrough for ${bowler}! ${batter} is gone (${wicket.kind || 'out'}).`,
+      ],
+      ball
+    );
   }
   if (extras?.wide > 0) {
-    return `Wide ball from ${bowler}, ${extras.wide} extra run. Score ${totals.runs}/${totals.wickets}.`;
+    return pickVariant(
+      [
+        `Wide ball from ${bowler}, ${extras.wide} extra run. Score ${totals.runs}/${totals.wickets}.`,
+        `Straying down the leg side, wide called against ${bowler}. ${totals.runs}/${totals.wickets}.`,
+      ],
+      ball
+    );
   }
   if (extras?.noBall > 0) {
-    return `No-ball by ${bowler}, ${runs} off the bat. Score ${totals.runs}/${totals.wickets}.`;
+    return pickVariant(
+      [
+        `No-ball by ${bowler}, ${runs} off the bat. Score ${totals.runs}/${totals.wickets}.`,
+        `Overstepped! ${bowler} bowls a no-ball, ${batter} takes ${runs}.`,
+      ],
+      ball
+    );
   }
   if (extras?.bye > 0) {
-    return `${bowler} to ${batter}, ${extras.bye} bye(s). Score ${totals.runs}/${totals.wickets}.`;
+    return pickVariant(
+      [
+        `${bowler} to ${batter}, ${extras.bye} bye(s). Score ${totals.runs}/${totals.wickets}.`,
+        `Beaten! ${batter} misses and they sneak ${extras.bye} bye(s).`,
+      ],
+      ball
+    );
   }
   if (runs === 6) {
-    return `SIX! ${batter} launches ${bowler} over the ropes!`;
+    return pickVariant(
+      [
+        `SIX! ${batter} launches ${bowler} over the ropes!`,
+        `MAXIMUM! ${batter} sends ${bowler} sailing into the stands!`,
+        `Huge hit! ${batter} clears the boundary off ${bowler} for 6.`,
+      ],
+      ball
+    );
   }
   if (runs === 4) {
-    return `FOUR! ${batter} finds the boundary off ${bowler}.`;
+    return pickVariant(
+      [
+        `FOUR! ${batter} finds the boundary off ${bowler}.`,
+        `Cracking shot! ${batter} threads the gap for 4 against ${bowler}.`,
+        `Classy timing from ${batter}, races away for FOUR off ${bowler}.`,
+      ],
+      ball
+    );
   }
   if (runs === 0) {
-    return `Dot ball, ${bowler} keeps ${batter} quiet.`;
+    return pickVariant(
+      [
+        `Dot ball, ${bowler} keeps ${batter} quiet.`,
+        `Tight line from ${bowler}, ${batter} defends solidly for no run.`,
+        `No run! ${bowler} beats ${batter} outside off.`,
+      ],
+      ball
+    );
   }
-  return `${bowler} to ${batter}, ${runs} run${runs === 1 ? '' : 's'}. Score ${totals.runs}/${totals.wickets}.`;
+  return pickVariant(
+    [
+      `${bowler} to ${batter}, ${runs} run${runs === 1 ? '' : 's'}. Score ${totals.runs}/${totals.wickets}.`,
+      `${batter} works ${bowler} away for ${runs}. Total moves to ${totals.runs}/${totals.wickets}.`,
+    ],
+    ball
+  );
 }
 
 function collectAllowedNumbers(ball) {

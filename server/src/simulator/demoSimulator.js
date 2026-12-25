@@ -5,7 +5,9 @@ import {
   broadcastBall,
   broadcastCommentary,
   broadcastLeaderboard,
+  broadcastSummary,
 } from '../ws/ballSocket.js';
+import { generateInningsSummary } from '../summary/inningsSummary.js';
 import {
   getLeaderboard,
   settleOver,
@@ -121,6 +123,14 @@ export async function bowlNextBall() {
         const leaderboard = await getLeaderboard(MATCH_ID);
         broadcastLeaderboard(MATCH_ID, leaderboard);
       }
+    }
+
+    if (inningsEnded) {
+      generateInningsSummary(MATCH_ID, currentCycle, template.innings)
+        .then((summary) => {
+          if (summary) broadcastSummary(MATCH_ID, summary);
+        })
+        .catch(() => {});
     }
 
     return ball;

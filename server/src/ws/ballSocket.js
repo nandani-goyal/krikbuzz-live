@@ -70,6 +70,20 @@ export function broadcastCommentary(matchId, ballSeq, text) {
   }
 }
 
+export function broadcastSummary(matchId, summary) {
+  const payload = JSON.stringify({
+    type: 'summary',
+    summary,
+  });
+
+  for (const client of clients) {
+    if (client.matchId !== matchId || client.ws.readyState !== WebSocket.OPEN) {
+      continue;
+    }
+    client.ws.send(payload);
+  }
+}
+
 export function setupBallSocket(server) {
   const wss = new WebSocketServer({ server, path: '/ws' });
 

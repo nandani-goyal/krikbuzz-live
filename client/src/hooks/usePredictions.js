@@ -16,10 +16,12 @@ export function getClientOpenOver(latestBall) {
 export function usePredictions(matchId, latestBall, wsLeaderboard) {
   const [leaderboard, setLeaderboard] = useState([]);
   const [submitted, setSubmitted] = useState(null);
+  const [lastResult, setLastResult] = useState(null);
   const [statusMessage, setStatusMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const openOver = getClientOpenOver(latestBall);
+  const currentCycle = latestBall?.cycle;
 
   useEffect(() => {
     fetch(`/api/matches/${matchId}/leaderboard`)
@@ -37,6 +39,28 @@ export function usePredictions(matchId, latestBall, wsLeaderboard) {
       setLeaderboard(wsLeaderboard);
     }
   }, [wsLeaderboard]);
+
+  useEffect(() => {
+    if (!submitted || !latestBall) return;
+
+    if (currentCycle && submitted.cycle !== currentCycle) {
+      setSubmitted(null);
+      setLastResult(null);
+      setStatusMessage('');
+      return;
+    }
+
+    const overPassed =
+      latestBall.innings > submitted.innings ||
+      (latestBall.innings === submitted.innings && latestBall.over > submitted.over);
+
+    if (overPassed) {
+      if (submitted.settled) {
+        setLastResult(submitted);
+      }
+      setSubmitted(null);
+    }
+  }, [latestBall, currentCycle, submitted]);
 
   async function submitPrediction(bucket) {
     const token = localStorage.getItem('krikbuzz_token');
@@ -93,6 +117,7 @@ export function usePredictions(matchId, latestBall, wsLeaderboard) {
   return {
     openOver,
     submitted,
+    lastResult,
     predictionState,
     statusMessage,
     submitting,

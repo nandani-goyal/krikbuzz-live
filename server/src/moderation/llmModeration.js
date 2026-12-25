@@ -2,8 +2,8 @@ import { generateText } from '../llm/client.js';
 
 const SYSTEM_PROMPT =
   'You are a cricket match chat moderator. Reply ONLY with "ALLOW" or "BLOCK". ' +
-  'Allow normal cricket banter like "that bowling was terrible" or "what a bad shot". ' +
-  'Block hate speech, slurs, threats, or explicit abuse.';
+  'Allow normal cricket criticism like "that bowling was terrible" or "what a bad shot". ' +
+  'Block personal insults, hate speech, slurs, threats, or abuse in English, Hindi, or Hinglish.';
 
 export async function checkWithLlm(text) {
   try {
@@ -19,7 +19,8 @@ export async function checkWithLlm(text) {
     if (upper.includes('BLOCK')) return false;
     if (upper.includes('ALLOW')) return true;
     return true;
-  } catch {
+  } catch (err) {
+    console.error('[Moderation] LLM check failed:', err.message);
     return true;
   }
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Scoreboard } from './components/Scoreboard.jsx';
 import { BallFeed } from './components/BallFeed.jsx';
 import { AuthPanel } from './components/AuthPanel.jsx';
@@ -6,6 +7,8 @@ import { PredictionCard } from './components/PredictionCard.jsx';
 import { Leaderboard } from './components/Leaderboard.jsx';
 import { ChatPanel } from './components/ChatPanel.jsx';
 import { AskPanel } from './components/AskPanel.jsx';
+import { SummaryCard } from './components/SummaryCard.jsx';
+import { EntryTransition } from './components/EntryTransition.jsx';
 import { usePredictions } from './hooks/usePredictions.js';
 import { useChat } from './hooks/useChat.js';
 import { useAsk } from './hooks/useAsk.js';
@@ -29,6 +32,11 @@ export default function App() {
   const [user, setUser] = useState(loadStoredUser);
   const [wsLeaderboard, setWsLeaderboard] = useState(null);
   const [wsChatMessage, setWsChatMessage] = useState(null);
+  const [summary, setSummary] = useState(null);
+  const [activeTab, setActiveTab] = useState('feed');
+  const [announcement, setAnnouncement] = useState('');
+  const [showIntro, setShowIntro] = useState(false);
+  const shouldReduceMotion = useReducedMotion();
 
   const lastSeqRef = useRef(0);
 
@@ -75,10 +83,25 @@ export default function App() {
               lastSeqRef.current = msg.seq;
             }
             setBalls((prev) => mergeBall(prev, msg.ball));
+            if (msg.ball.wicket?.isWicket) {
+              setAnnouncement(
+                `Wicket! ${msg.ball.batter} out, ${msg.ball.totals.runs} for ${msg.ball.totals.wickets}`
+              );
+            } else if (msg.ball.runs === 4 || msg.ball.runs === 6) {
+              setAnnouncement(
+                `${msg.ball.runs} runs! ${msg.ball.batter}, score ${msg.ball.totals.runs} for ${msg.ball.totals.wickets}`
+              );
+            }
+          } else if (msg.type === 'commentary' && typeof msg.ballSeq === 'number') {
+            setBalls((prev) =>
+              prev.map((b) => (b.seq === msg.ballSeq ? { ...b, commentary: msg.text } : b))
+            );
           } else if (msg.type === 'leaderboard' && Array.isArray(msg.leaderboard)) {
             setWsLeaderboard(msg.leaderboard);
           } else if (msg.type === 'chat' && msg.message) {
             setWsChatMessage(msg.message);
+          } else if (msg.type === 'summary' && msg.summary) {
+            setSummary(msg.summary);
           }
         } catch {
           // Ignore malformed frames.
@@ -112,6 +135,7 @@ export default function App() {
     localStorage.setItem('krikbuzz_token', token);
     localStorage.setItem('krikbuzz_user', JSON.stringify(nextUser));
     setUser(nextUser);
+    setShowIntro(true);
   }
 
   function handleLogout() {
@@ -125,43 +149,95 @@ export default function App() {
   const chat = useChat('demo', wsChatMessage);
   const ask = useAsk('demo');
 
-  return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
-      <header className="border-b border-slate-800 bg-slate-900/80 backdrop-blur">
-        <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3">
-          <h1 className="text-lg font-bold tracking-tight text-emerald-400">
-            Krikbuzz Live
-          </h1>
-          <span className="text-xs text-slate-400">Match Centre</span>
-        </div>
-      </header>
+  if (!user) {
+    return <AuthPanel user={null} onAuthSuccess={handleAuthSuccess} onLogout={handleLogout} />;
+  }
 
-      <main className="mx-auto max-w-2xl space-y-4 px-4 py-4">
-        <Scoreboard match={match} latestBall={latestBall} status={status} />
-        <PredictionCard
-          openOver={predictions.openOver}
-          submitted={predictions.submitted}
-          predictionState={predictions.predictionState}
-          statusMessage={predictions.statusMessage}
-          submitting={predictions.submitting}
-          onSubmit={predictions.submitPrediction}
-        />
-        <Leaderboard leaderboard={predictions.leaderboard} />
-        <ChatPanel
-          messages={chat.messages}
-          error={chat.error}
-          sending={chat.sending}
-          onSend={chat.sendMessage}
-        />
-        <AskPanel
-          answer={ask.answer}
-          error={ask.error}
-          asking={ask.asking}
-          onAsk={ask.askQuestion}
-        />
-        <BallFeed balls={balls} loading={loading} error={error} />
-        <AuthPanel user={user} onAuthSuccess={handleAuthSuccess} onLogout={handleLogout} />
-      </main>
+  return (
+    <div className="min-h-screen bg-[#070d1a] pb-20 text-slate-100 lg:pb-8">
+      {showIntro && <EntryTransition onComplete={() => setShowIntro(false)} />}
+      <Scoreboard match={match} balls={balls} latestBall={latestBall} status={status} />
+
+      <div aria-live="polite" className="sr-only">
+        {announcement}
+      </div>
+
+      <motion.main
+        initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+        animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, delay: showIntro ? 0.2 : 0 }}
+        className="mx-auto grid max-w-5xl gap-6 px-4 py-4 lg:grid-cols-12"
+      >
+        <div className={`space-y-4 lg:col-span-7 ${activeTab === 'feed' ? 'block' : 'hidden lg:block'}`}>
+          <SummaryCard summary={summary} />
+          <BallFeed
+            balls={balls}
+            loading={loading}
+            error={error}
+            onRetry={() => window.location.reload()}
+          />
+        </div>
+
+        <div className="space-y-4 lg:col-span-5">
+          <div className={activeTab === 'predict' ? 'block' : 'hidden lg:block'}>
+            <PredictionCard
+              openOver={predictions.openOver}
+              submitted={predictions.submitted}
+              lastResult={predictions.lastResult}
+              predictionState={predictions.predictionState}
+              statusMessage={predictions.statusMessage}
+              submitting={predictions.submitting}
+              onSubmit={predictions.submitPrediction}
+            />
+            <Leaderboard leaderboard={predictions.leaderboard} currentUserName={user?.name} />
+          </div>
+
+          <div className={activeTab === 'chat' ? 'block' : 'hidden lg:block'}>
+            <ChatPanel
+              messages={chat.messages}
+              error={chat.error}
+              sending={chat.sending}
+              onSend={chat.sendMessage}
+            />
+          </div>
+
+          <div className={activeTab === 'ask' ? 'block' : 'hidden lg:block'}>
+            <AskPanel
+              answer={ask.answer}
+              error={ask.error}
+              asking={ask.asking}
+              onAsk={ask.askQuestion}
+            />
+          </div>
+
+          <AuthPanel user={user} onAuthSuccess={handleAuthSuccess} onLogout={handleLogout} />
+        </div>
+      </motion.main>
+
+      <nav
+        aria-label="Primary"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-800 bg-[#070d1a]/95 backdrop-blur lg:hidden"
+      >
+        <div className="mx-auto grid max-w-md grid-cols-4">
+          {[
+            { id: 'feed', label: 'Feed' },
+            { id: 'predict', label: 'Predict' },
+            { id: 'chat', label: 'Chat' },
+            { id: 'ask', label: 'Ask' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`py-3 text-xs font-semibold tracking-wide ${
+                activeTab === tab.id ? 'text-lime-400' : 'text-slate-400'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </nav>
     </div>
   );
 }

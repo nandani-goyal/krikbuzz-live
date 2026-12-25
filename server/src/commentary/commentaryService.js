@@ -1,12 +1,15 @@
 import { CommentaryCache } from '../models/CommentaryCache.js';
 import { generateText } from '../llm/client.js';
-import { sanitizeCommentary } from './templateCommentary.js';
+import {
+  buildTemplateCommentary,
+  validateCommentaryNumbers,
+} from './templateCommentary.js';
 
 const BATCH_SIZE = 10;
 const SYSTEM_PROMPT =
-  'You are a live cricket commentator. Given a JSON array of deliveries, return a JSON array ' +
-  'of the exact same length with one short commentary line per delivery. Use ONLY the provided ' +
-  'ball data and do not invent any numbers.';
+  'You are a lively cricket commentator. Given a JSON array of deliveries, return a JSON array ' +
+  'of the exact same length with one varied, punchy commentary line per delivery. ' +
+  'Use ONLY the provided ball data and do not invent any numbers.';
 
 let inFlight = false;
 let backoffMs = 0;
@@ -46,10 +49,28 @@ export async function generateBatchCommentary(items, llm = generateText) {
     }
   }
 
-  return items.map((item, idx) => ({
-    scriptIndex: item.scriptIndex,
-    text: sanitizeCommentary(parsed[idx], item.ball),
-  }));
+  let aiCount = 0;
+  let rejectedCount = 0;
+
+  const results = items.map((item, idx) => {
+    const candidate = typeof parsed[idx] === 'string' ? parsed[idx].split('\n')[0].trim() : '';
+    if (candidate && validateCommentaryNumbers(candidate, item.ball)) {
+      aiCount += 1;
+      return { scriptIndex: item.scriptIndex, text: candidate, isAi: true };
+    }
+    rejectedCount += 1;
+    console.warn(
+      `[Commentary] Rejected/missing AI line for scriptIndex=${item.scriptIndex}: "${candidate}"`
+    );
+    return {
+      scriptIndex: item.scriptIndex,
+      text: buildTemplateCommentary(item.ball),
+      isAi: false,
+    };
+  });
+
+  console.log(`[Commentary] Batch complete: ${aiCount} AI lines, ${rejectedCount} fallback.`);
+  return results;
 }
 
 export function scheduleUpcomingBatch(matchId, script, startIndex) {
@@ -83,8 +104,11 @@ export function scheduleUpcomingBatch(matchId, script, startIndex) {
       }
 
       const results = await generateBatchCommentary(missing);
+      // Only cache validated AI lines so template fallbacks can be retried later.
+      const aiResults = results.filter((r) => r.isAi);
+
       await Promise.all(
-        results.map((r) =>
+        aiResults.map((r) =>
           CommentaryCache.updateOne(
             { matchId, scriptIndex: r.scriptIndex },
             { $setOnInsert: { text: r.text } },
@@ -95,6 +119,7 @@ export function scheduleUpcomingBatch(matchId, script, startIndex) {
 
       backoffMs = 0;
     } catch (err) {
+      console.error('[Commentary] Batch failed:', err.message);
       if (err?.status === 429) {
         backoffMs = backoffMs === 0 ? 10000 : Math.min(backoffMs * 2, 60000);
         backoffUntil = Date.now() + backoffMs;
