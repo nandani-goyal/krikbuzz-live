@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 export function useChat(matchId, wsChatMessage) {
   const [messages, setMessages] = useState([]);
   const [error, setError] = useState('');
+  const [blocked, setBlocked] = useState(false);
+  const [blockedCount, setBlockedCount] = useState(0);
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
@@ -27,12 +29,14 @@ export function useChat(matchId, wsChatMessage) {
   async function sendMessage(text) {
     const token = localStorage.getItem('krikbuzz_token');
     if (!token) {
+      setBlocked(false);
       setError('Log in to send a chat message.');
       return false;
     }
 
     setSending(true);
     setError('');
+    setBlocked(false);
 
     try {
       const res = await fetch(`/api/matches/${matchId}/chat`, {
@@ -47,10 +51,14 @@ export function useChat(matchId, wsChatMessage) {
       const data = await res.json();
       if (!res.ok) {
         if (res.status === 422) {
-          setError('Message blocked by moderation.');
+          setBlocked(true);
+          setBlockedCount((c) => c + 1);
+          setError('No ball! Keep it respectful.');
         } else if (res.status === 429) {
+          setBlocked(false);
           setError('Rate limit exceeded. Wait a few seconds before sending again.');
         } else {
+          setBlocked(false);
           setError(data.error || 'Failed to send message.');
         }
         return false;
@@ -58,6 +66,7 @@ export function useChat(matchId, wsChatMessage) {
 
       return true;
     } catch {
+      setBlocked(false);
       setError('Network error sending message.');
       return false;
     } finally {
@@ -68,7 +77,13 @@ export function useChat(matchId, wsChatMessage) {
   return {
     messages,
     error,
+    blocked,
+    blockedCount,
     sending,
     sendMessage,
+    clearBlocked: () => {
+      setBlocked(false);
+      setError('');
+    },
   };
 }

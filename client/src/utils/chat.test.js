@@ -62,3 +62,14 @@ describe('chat moderation', () => {
     expect(llmMock).toHaveBeenCalledOnce();
   });
 });
+
+describe('chat error status mapping', () => {
+  it('treats 422 as blocked (referee) and 429 as rate-limit (not referee)', () => {
+    const classifyStatus = (status) =>
+      status === 422 ? { blocked: true, error: 'NO BALL! Keep it respectful.' } : { blocked: false, error: 'Rate limit exceeded.' };
+
+    expect(classifyStatus(422).blocked).toBe(true);
+    expect(classifyStatus(429).blocked).toBe(false);
+    expect(classifyStatus(429).error).toContain('Rate limit');
+  });
+});

@@ -249,7 +249,6 @@ export default function App() {
             { id: 'feed', label: 'Feed' },
             { id: 'predict', label: 'Predict' },
             { id: 'leaderboard', label: 'Leaderboard' },
-            { id: 'chat', label: 'Chat' },
             { id: 'ask', label: 'Ask' },
           ].map((tab) => (
             <button
@@ -274,15 +273,28 @@ export default function App() {
         transition={{ duration: 0.35, delay: showIntro ? 0.2 : 0 }}
         className="relative z-10 mx-auto max-w-[1100px] px-4 py-5"
       >
-        {activeTab === 'feed' && (
-          <div className="space-y-4">
-            <SummaryCard summary={visibleSummary} />
-            <BallFeed
-              balls={balls}
-              loading={loading}
-              error={error}
-              onRetry={() => window.location.reload()}
-            />
+        {(activeTab === 'feed' || activeTab === 'chat') && (
+          <div className="lg:grid lg:grid-cols-[1fr_360px] lg:items-start lg:gap-6">
+            <div className={`space-y-4 ${activeTab === 'chat' ? 'hidden lg:block' : 'block'}`}>
+              <SummaryCard summary={visibleSummary} />
+              <BallFeed
+                balls={balls}
+                loading={loading}
+                error={error}
+                onRetry={() => window.location.reload()}
+              />
+            </div>
+            <div className={`${activeTab === 'chat' ? 'block' : 'hidden lg:block'} lg:sticky lg:top-36`}>
+              <ChatPanel
+                messages={chat.messages}
+                error={chat.error}
+                blocked={chat.blocked}
+                blockedCount={chat.blockedCount}
+                sending={chat.sending}
+                onSend={chat.sendMessage}
+                onClearBlocked={chat.clearBlocked}
+              />
+            </div>
           </div>
         )}
 
@@ -303,17 +315,6 @@ export default function App() {
         {activeTab === 'leaderboard' && (
           <div className="mx-auto max-w-2xl">
             <Leaderboard leaderboard={predictions.leaderboard} currentUserName={user?.name} />
-          </div>
-        )}
-
-        {activeTab === 'chat' && (
-          <div className="mx-auto max-w-2xl">
-            <ChatPanel
-              messages={chat.messages}
-              error={chat.error}
-              sending={chat.sending}
-              onSend={chat.sendMessage}
-            />
           </div>
         )}
 
