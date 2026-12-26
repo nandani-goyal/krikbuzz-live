@@ -91,25 +91,12 @@ export default function App() {
   }, [balls, match]);
 
   useEffect(() => {
-    fetch('/api/matches')
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.matches?.length > 0) {
-          setMatch(data.matches[0]);
-        }
-      })
-      .catch(() => {
-        // Match metadata is optional; WebSocket still streams balls.
-      });
-  }, []);
-
-  useEffect(() => {
     let ws = null;
     let reconnectTimer = null;
     let attempt = 0;
     let closedByUser = false;
 
-    function connect() {
+    function openSocket() {
       if (closedByUser) return;
 
       setStatus('connecting');
@@ -168,11 +155,39 @@ export default function App() {
         setStatus('connecting');
         const delay = Math.min(1000 * 2 ** attempt, 15000);
         attempt += 1;
-        reconnectTimer = setTimeout(connect, delay);
+        reconnectTimer = setTimeout(openSocket, delay);
       };
     }
 
-    connect();
+    async function init() {
+      try {
+        const res = await fetch('/api/matches');
+        const data = await res.json();
+        const m = data.matches?.[0];
+        if (m) {
+          setMatch(m);
+          if (m.lastSeq > 0) {
+            const since = Math.max(0, m.lastSeq - 260);
+            const ballsRes = await fetch(`/api/matches/demo/balls?since=${since}`);
+            const ballsData = await ballsRes.json();
+            const currentBalls = (ballsData.balls || []).filter(
+              (b) => b.cycle === m.currentCycle
+            );
+            if (currentBalls.length > 0) {
+              setBalls(currentBalls);
+              lastSeqRef.current = currentBalls[currentBalls.length - 1].seq;
+            } else {
+              lastSeqRef.current = m.lastSeq;
+            }
+          }
+        }
+      } catch {
+        // Fall back to WebSocket replay.
+      }
+      openSocket();
+    }
+
+    init();
 
     return () => {
       closedByUser = true;

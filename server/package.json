@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "vitest run"
   },
   "keywords": [],
   "author": "",
@@ -22,5 +22,8 @@
     "web-push": "^4.0.0",
     "ws": "^8.23.4",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "vitest": "^4.1.12"
   }
 }

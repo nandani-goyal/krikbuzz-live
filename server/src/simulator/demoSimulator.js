@@ -22,7 +22,7 @@ import { buildTemplateCommentary } from '../commentary/templateCommentary.js';
 
 const MATCH_ID = 'demo';
 const BALL_INTERVAL_MS = 2500;
-const MAX_CYCLES_TO_KEEP = 20;
+const MAX_CYCLES_TO_KEEP = 3;
 
 const script = generateMatchScript(20261224);
 
