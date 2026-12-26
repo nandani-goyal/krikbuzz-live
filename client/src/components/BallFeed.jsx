@@ -1,13 +1,28 @@
 import { useState } from 'react';
+import {
+  EmptyStateIcon,
+  FourBadgeIcon,
+  SixBadgeIcon,
+  WicketStumpsIcon,
+} from './Icons3D.jsx';
 
 const PAGE_SIZE = 24;
 
-function describeBall(ball) {
-  if (ball.wicket?.isWicket) return 'W';
-  if (ball.extras?.wide > 0) return `${ball.extras.wide}wd`;
-  if (ball.extras?.noBall > 0) return `${ball.extras.noBall + ball.runs}nb`;
-  if (ball.extras?.bye > 0) return `${ball.extras.bye}b`;
-  return String(ball.runs);
+function outcomeLabel(ball) {
+  if (ball.wicket?.isWicket) return 'WICKET';
+  if (ball.extras?.wide > 0) return `${ball.extras.wide} WIDE`;
+  if (ball.extras?.noBall > 0) return `${ball.extras.noBall + ball.runs} NO BALL`;
+  if (ball.extras?.bye > 0) return `${ball.extras.bye} BYE`;
+  if (ball.runs === 4) return 'FOUR';
+  if (ball.runs === 6) return 'SIX';
+  if (ball.runs === 0) return 'DOT';
+  return `${ball.runs} RUN${ball.runs === 1 ? '' : 'S'}`;
+}
+
+function ballOverLabel(ball) {
+  const legal = ball.totals?.legalBalls ?? 0;
+  const ballInOver = legal % 6 === 0 && legal > 0 ? 6 : legal % 6;
+  return `${ball.over - 1}.${ballInOver}`;
 }
 
 function groupByOver(balls) {
@@ -15,7 +30,7 @@ function groupByOver(balls) {
   const map = new Map();
 
   for (const ball of balls) {
-    const key = `${ball.innings}-${ball.over}`;
+    const key = `${ball.cycle ?? 1}-${ball.innings}-${ball.over}`;
     if (!map.has(key)) {
       const group = { key, innings: ball.innings, over: ball.over, balls: [] };
       map.set(key, group);
@@ -36,7 +51,7 @@ export function BallFeed({ balls, loading, error, onRetry }) {
         {[1, 2, 3].map((n) => (
           <div
             key={n}
-            className="h-16 animate-pulse rounded-xl border border-slate-800 bg-slate-900/70 motion-reduce:animate-none"
+            className="h-14 animate-pulse rounded-lg bg-slate-900/70 motion-reduce:animate-none"
           />
         ))}
       </section>
@@ -68,9 +83,10 @@ export function BallFeed({ balls, loading, error, onRetry }) {
     return (
       <section
         aria-label="Ball by ball feed"
-        className="rounded-xl border border-slate-800 bg-slate-900/60 p-6 text-center text-sm text-slate-400"
+        className="flex flex-col items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/50 p-8 text-center text-sm text-slate-300"
       >
-        Waiting for the first ball...
+        <EmptyStateIcon />
+        <p>Waiting for the first ball...</p>
       </section>
     );
   }
@@ -81,51 +97,92 @@ export function BallFeed({ balls, loading, error, onRetry }) {
   const hasOlder = newestFirst.length > visibleCount;
 
   return (
-    <section aria-label="Ball by ball feed" className="space-y-4">
-      {groups.map((group) => (
-        <div key={group.key} className="rounded-xl border border-slate-800/80 bg-slate-900/60 p-3">
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Innings {group.innings} • Over {group.over}
-          </h3>
-          <ul className="space-y-2">
-            {group.balls.map((ball) => {
-              const badge = describeBall(ball);
-              const isWicket = ball.wicket?.isWicket;
-              const isBoundary = ball.runs === 4 || ball.runs === 6;
+    <section aria-label="Ball by ball feed" className="space-y-6">
+      {groups.map((group) => {
+        const overRuns = group.balls.reduce(
+          (sum, b) =>
+            sum + b.runs + (b.extras?.wide || 0) + (b.extras?.noBall || 0) + (b.extras?.bye || 0),
+          0
+        );
+        const overWickets = group.balls.filter((b) => b.wicket?.isWicket).length;
+        const legalCount = group.balls.filter(
+          (b) => (b.extras?.wide || 0) === 0 && (b.extras?.noBall || 0) === 0
+        ).length;
+        const bowler = group.balls[0]?.bowler || '';
+        const isComplete = legalCount >= 6;
 
-              return (
-                <li
-                  key={ball.seq}
-                  className="rounded-lg border border-slate-800/70 bg-[#0b1324] px-3 py-2.5"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="text-sm font-medium text-slate-100">
-                      <span className="mr-2 text-xs text-slate-500 tabular-nums">#{ball.seq}</span>
-                      {ball.bowler} to {ball.batter}
-                    </p>
-                    <span
-                      className={`inline-flex h-6 min-w-7 shrink-0 items-center justify-center rounded px-2 text-xs font-bold tabular-nums ${
-                        isWicket
-                          ? 'bg-red-500/20 text-red-400'
-                          : isBoundary
-                            ? 'bg-lime-400/20 text-lime-400'
-                            : 'bg-slate-800 text-slate-200'
-                      }`}
-                    >
-                      {badge}
-                    </span>
-                  </div>
-                  {ball.commentary && (
-                    <p className="mt-1 text-xs leading-relaxed text-slate-400">
-                      {ball.commentary}
-                    </p>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
+        return (
+          <div key={group.key}>
+            {/* Over summary bar */}
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-900/90 px-3 py-2 text-xs">
+              <span className="font-semibold text-slate-200">
+                {isComplete
+                  ? `Over ${group.over} • ${overRuns} runs, ${overWickets} wkt`
+                  : `Over ${group.over} in progress`}
+              </span>
+              <span className="text-slate-300">{bowler}</span>
+            </div>
+
+            {/* Vertical timeline */}
+            <ul className="space-y-4">
+              {group.balls.map((ball) => {
+                const isWicket = ball.wicket?.isWicket;
+                const isFour = ball.runs === 4;
+                const isSix = ball.runs === 6;
+                const label = outcomeLabel(ball);
+
+                return (
+                  <li key={ball.seq} className="flex gap-3">
+                    <div className="w-10 shrink-0 pt-0.5 text-right text-xs font-semibold text-slate-400 tabular-nums">
+                      {ballOverLabel(ball)}
+                    </div>
+
+                    <div className="relative flex flex-col items-center">
+                      <span
+                        className={`mt-1.5 h-2.5 w-2.5 rounded-full ${
+                          isWicket
+                            ? 'bg-red-500'
+                            : isFour || isSix
+                              ? 'bg-lime-400'
+                              : 'bg-slate-600'
+                        }`}
+                      />
+                      <span className="mt-1 w-px flex-1 bg-slate-800" />
+                    </div>
+
+                    <div className="min-w-0 flex-1 pb-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {isFour && <FourBadgeIcon size={20} />}
+                        {isSix && <SixBadgeIcon size={20} />}
+                        {isWicket && <WicketStumpsIcon size={20} />}
+                        <span
+                          className={`text-xs font-bold tracking-wide ${
+                            isWicket
+                              ? 'text-red-400'
+                              : isFour || isSix
+                                ? 'text-lime-400'
+                                : 'text-slate-200'
+                          }`}
+                        >
+                          {label}
+                        </span>
+                        <span className="text-xs text-slate-300">
+                          {ball.bowler} to {ball.batter}
+                        </span>
+                      </div>
+                      {ball.commentary && (
+                        <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                          {ball.commentary}
+                        </p>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })}
 
       {hasOlder && (
         <button

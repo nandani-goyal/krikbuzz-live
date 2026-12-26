@@ -195,6 +195,8 @@ export default function App() {
   }
 
   const latestBall = balls.length > 0 ? balls[balls.length - 1] : null;
+  const visibleSummary =
+    summary && (!latestBall || summary.cycle === latestBall.cycle) ? summary : null;
   const predictions = usePredictions('demo', latestBall, wsLeaderboard);
   const chat = useChat('demo', wsChatMessage);
   const ask = useAsk('demo');
@@ -204,9 +206,25 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#070d1a] pb-20 text-slate-100 lg:pb-8">
+    <div className="relative min-h-screen bg-[#070d1a] pb-20 text-slate-100 lg:pb-8">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 bg-[url('/bg.png')] bg-cover bg-center"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 bg-[#070d1a]/80"
+      />
       {showIntro && <EntryTransition onComplete={() => setShowIntro(false)} />}
-      <Scoreboard match={match} balls={balls} latestBall={latestBall} status={status} />
+      <Scoreboard
+        match={match}
+        balls={balls}
+        latestBall={latestBall}
+        status={status}
+        user={user}
+        onLogout={handleLogout}
+        pushAlerts={pushAlerts}
+      />
 
       {isOffline && (
         <div
@@ -221,24 +239,55 @@ export default function App() {
         {announcement}
       </div>
 
+      {/* Desktop tabs under header */}
+      <nav
+        aria-label="Desktop views"
+        className="relative z-10 hidden border-b border-slate-800/80 bg-[#070d1a]/90 lg:block"
+      >
+        <div className="mx-auto flex max-w-[1100px] gap-2 px-4">
+          {[
+            { id: 'feed', label: 'Feed' },
+            { id: 'predict', label: 'Predict' },
+            { id: 'leaderboard', label: 'Leaderboard' },
+            { id: 'chat', label: 'Chat' },
+            { id: 'ask', label: 'Ask' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`border-b-2 px-4 py-3 text-xs font-semibold tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-400 ${
+                activeTab === tab.id
+                  ? 'border-lime-400 text-lime-400'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </nav>
+
       <motion.main
         initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
         animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
         transition={{ duration: 0.35, delay: showIntro ? 0.2 : 0 }}
-        className="mx-auto grid max-w-5xl gap-6 px-4 py-4 lg:grid-cols-12"
+        className="relative z-10 mx-auto max-w-[1100px] px-4 py-5"
       >
-        <div className={`space-y-4 lg:col-span-7 ${activeTab === 'feed' ? 'block' : 'hidden lg:block'}`}>
-          <SummaryCard summary={summary} />
-          <BallFeed
-            balls={balls}
-            loading={loading}
-            error={error}
-            onRetry={() => window.location.reload()}
-          />
-        </div>
+        {activeTab === 'feed' && (
+          <div className="space-y-4">
+            <SummaryCard summary={visibleSummary} />
+            <BallFeed
+              balls={balls}
+              loading={loading}
+              error={error}
+              onRetry={() => window.location.reload()}
+            />
+          </div>
+        )}
 
-        <div className="space-y-4 lg:col-span-5">
-          <div className={activeTab === 'predict' ? 'block' : 'hidden lg:block'}>
+        {activeTab === 'predict' && (
+          <div className="mx-auto max-w-xl space-y-4">
             <PredictionCard
               openOver={predictions.openOver}
               submitted={predictions.submitted}
@@ -248,10 +297,17 @@ export default function App() {
               submitting={predictions.submitting}
               onSubmit={predictions.submitPrediction}
             />
+          </div>
+        )}
+
+        {activeTab === 'leaderboard' && (
+          <div className="mx-auto max-w-2xl">
             <Leaderboard leaderboard={predictions.leaderboard} currentUserName={user?.name} />
           </div>
+        )}
 
-          <div className={activeTab === 'chat' ? 'block' : 'hidden lg:block'}>
+        {activeTab === 'chat' && (
+          <div className="mx-auto max-w-2xl">
             <ChatPanel
               messages={chat.messages}
               error={chat.error}
@@ -259,8 +315,10 @@ export default function App() {
               onSend={chat.sendMessage}
             />
           </div>
+        )}
 
-          <div className={activeTab === 'ask' ? 'block' : 'hidden lg:block'}>
+        {activeTab === 'ask' && (
+          <div className="mx-auto max-w-2xl space-y-4">
             <AskPanel
               answer={ask.answer}
               error={ask.error}
@@ -268,46 +326,18 @@ export default function App() {
               onAsk={ask.askQuestion}
             />
           </div>
-
-          {pushAlerts.supported && (
-            <div className="rounded-xl border border-slate-800/80 bg-slate-900/60 p-4">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-slate-200">Alert me on wickets</span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={pushAlerts.enabled}
-                  disabled={pushAlerts.busy}
-                  onClick={pushAlerts.toggleAlerts}
-                  className={`rounded-full px-3 py-1 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-400 ${
-                    pushAlerts.enabled
-                      ? 'bg-lime-400 text-slate-950'
-                      : 'bg-slate-800 text-slate-300'
-                  }`}
-                >
-                  {pushAlerts.enabled ? 'On' : 'Off'}
-                </button>
-              </div>
-              {pushAlerts.message && (
-                <p role="status" className="mt-2 text-xs text-amber-300">
-                  {pushAlerts.message}
-                </p>
-              )}
-            </div>
-          )}
-
-          <AuthPanel user={user} onAuthSuccess={handleAuthSuccess} onLogout={handleLogout} />
-        </div>
+        )}
       </motion.main>
 
       <nav
         aria-label="Primary"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-800 bg-[#070d1a]/95 backdrop-blur lg:hidden"
       >
-        <div className="mx-auto grid max-w-md grid-cols-4">
+        <div className="mx-auto grid max-w-md grid-cols-5">
           {[
             { id: 'feed', label: 'Feed' },
             { id: 'predict', label: 'Predict' },
+            { id: 'leaderboard', label: 'Ranks' },
             { id: 'chat', label: 'Chat' },
             { id: 'ask', label: 'Ask' },
           ].map((tab) => (
