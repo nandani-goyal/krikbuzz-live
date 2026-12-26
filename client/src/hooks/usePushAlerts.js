@@ -11,7 +11,7 @@ function urlBase64ToUint8Array(base64String) {
   return output;
 }
 
-export function usePushAlerts() {
+export function usePushAlerts(user) {
   const supported =
     typeof window !== 'undefined' &&
     'Notification' in window &&
@@ -21,17 +21,50 @@ export function usePushAlerts() {
   const [enabled, setEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const blocked =
+    typeof Notification !== 'undefined' && Notification.permission === 'denied';
 
   useEffect(() => {
-    if (!supported) return;
-    navigator.serviceWorker.ready
-      .then((reg) => reg.pushManager.getSubscription())
-      .then((sub) => setEnabled(Boolean(sub)))
-      .catch(() => {});
-  }, [supported]);
+    if (!supported || !user) {
+      setEnabled(false);
+      return;
+    }
+
+    const token = localStorage.getItem('krikbuzz_token');
+    if (!token) {
+      setEnabled(false);
+      return;
+    }
+
+    let cancelled = false;
+    Promise.all([
+      navigator.serviceWorker.ready.then((reg) => reg.pushManager.getSubscription()),
+      fetch('/api/push/status', {
+        headers: { Authorization: `Bearer ${token}` },
+      }).then((r) => (r.ok ? r.json() : { subscribed: false })),
+    ])
+      .then(([sub, status]) => {
+        if (!cancelled) {
+          setEnabled(Boolean(sub && status.subscribed));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setEnabled(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [supported, user?.id]);
 
   async function toggleAlerts() {
     if (!supported || busy) return;
+
+    if (blocked) {
+      setMessage('Notifications are blocked. Allow them in your browser settings.');
+      return;
+    }
+
     const token = localStorage.getItem('krikbuzz_token');
     if (!token) {
       setMessage('Log in to enable wicket alerts.');
@@ -47,17 +80,22 @@ export function usePushAlerts() {
       if (enabled) {
         const sub = await reg.pushManager.getSubscription();
         if (sub) await sub.unsubscribe();
-        await fetch('/api/push/subscribe', {
+        const delRes = await fetch('/api/push/subscribe', {
           method: 'DELETE',
           headers: { Authorization: `Bearer ${token}` },
         });
+        if (!delRes.ok) {
+          setMessage('Failed to turn off wicket alerts.');
+          return;
+        }
         setEnabled(false);
+        setMessage('Wicket alerts turned off.');
         return;
       }
 
       const permission = await Notification.requestPermission();
       if (permission !== 'granted') {
-        setMessage('Notification permission denied.');
+        setMessage('Notifications are blocked. Allow them in your browser settings.');
         return;
       }
 
@@ -88,6 +126,7 @@ export function usePushAlerts() {
       }
 
       setEnabled(true);
+      setMessage('Wicket alerts turned on.');
     } catch {
       setMessage('Could not update wicket alerts.');
     } finally {
@@ -95,5 +134,5 @@ export function usePushAlerts() {
     }
   }
 
-  return { supported, enabled, busy, message, toggleAlerts };
+  return { supported, enabled, blocked, busy, message, toggleAlerts };
 }

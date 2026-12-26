@@ -49,7 +49,7 @@ export default function App() {
     }
   });
   const shouldReduceMotion = useReducedMotion();
-  const pushAlerts = usePushAlerts();
+  const pushAlerts = usePushAlerts(user);
 
   const lastSeqRef = useRef(0);
 

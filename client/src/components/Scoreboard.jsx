@@ -26,7 +26,6 @@ function ballChipLabel(ball) {
 
 export function Scoreboard({ match, balls, latestBall, status, user, onLogout, pushAlerts }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [alertToast, setAlertToast] = useState('');
   const menuRef = useRef(null);
   const totals = latestBall?.totals ?? { runs: 0, wickets: 0, legalBalls: 0 };
 
@@ -47,12 +46,6 @@ export function Scoreboard({ match, balls, latestBall, status, user, onLogout, p
       window.removeEventListener('keydown', handleEsc);
     };
   }, [menuOpen]);
-
-  useEffect(() => {
-    if (!alertToast) return;
-    const t = setTimeout(() => setAlertToast(''), 2500);
-    return () => clearTimeout(t);
-  }, [alertToast]);
   const overs = formatOvers(totals.legalBalls);
   const runRate = computeRunRate(totals.runs, totals.legalBalls);
   const innings = latestBall?.innings ?? 1;
@@ -134,8 +127,7 @@ export function Scoreboard({ match, balls, latestBall, status, user, onLogout, p
             </span>
 
             {pushAlerts?.supported && (() => {
-              const isBlocked =
-                typeof Notification !== 'undefined' && Notification.permission === 'denied';
+              const isBlocked = pushAlerts.blocked;
               const statusText = isBlocked
                 ? 'Wicket alerts blocked'
                 : pushAlerts.enabled
@@ -145,42 +137,38 @@ export function Scoreboard({ match, balls, latestBall, status, user, onLogout, p
               return (
                 <button
                   type="button"
-                  onClick={async () => {
-                    await pushAlerts.toggleAlerts();
-                    setAlertToast(
-                      isBlocked
-                        ? 'Notifications blocked in browser'
-                        : pushAlerts.enabled
-                          ? 'Wicket alerts turned off'
-                          : 'Wicket alerts turned on'
-                    );
-                  }}
+                  onClick={() => pushAlerts.toggleAlerts()}
                   disabled={pushAlerts.busy}
                   aria-label={statusText}
                   title={statusText}
-                  className="relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-700 bg-slate-800/90 text-slate-200 hover:border-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-400"
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[11px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-400 disabled:opacity-50 ${
+                    isBlocked
+                      ? 'border-red-500/40 bg-red-500/15 text-red-300'
+                      : pushAlerts.enabled
+                        ? 'border-lime-400/50 bg-lime-400/15 text-lime-400'
+                        : 'border-slate-700 bg-slate-800/90 text-slate-300'
+                  }`}
                 >
                   {isBlocked ? (
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                       <path d="M18 8a6 6 0 0 0-9.33-5" />
                       <path d="M6 8c0 7-3 9-3 9h14" />
                       <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
                       <line x1="2" y1="2" x2="22" y2="22" stroke="#f87171" />
                     </svg>
                   ) : pushAlerts.enabled ? (
-                    <>
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" className="text-lime-400" aria-hidden="true">
-                        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
-                        <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-                      </svg>
-                      <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-lime-400" />
-                    </>
-                  ) : (
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" className="text-lime-400" aria-hidden="true">
                       <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
                       <path d="M13.73 21a2 2 0 0 1-3.46 0" />
                     </svg>
+                  ) : (
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+                      <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                      <line x1="3" y1="3" x2="21" y2="21" />
+                    </svg>
                   )}
+                  <span>{pushAlerts.busy ? '...' : isBlocked ? 'Blocked' : pushAlerts.enabled ? 'On' : 'Off'}</span>
                 </button>
               );
             })()}
@@ -230,9 +218,9 @@ export function Scoreboard({ match, balls, latestBall, status, user, onLogout, p
           </div>
         </div>
 
-        {alertToast && (
+        {pushAlerts?.message && (
           <p role="status" className="mt-1 text-right text-[11px] text-lime-400">
-            {alertToast}
+            {pushAlerts.message}
           </p>
         )}
 
