@@ -18,6 +18,11 @@ router.get('/vapid-key', (_req, res) => {
   res.json({ publicKey: env.VAPID_PUBLIC_KEY || null });
 });
 
+router.get('/status', requireAuth, async (req, res) => {
+  const count = await PushSubscription.countDocuments({ userId: req.user.id });
+  res.json({ subscribed: count > 0 });
+});
+
 router.post('/subscribe', requireAuth, async (req, res) => {
   const parsed = subscriptionSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -36,6 +41,7 @@ router.post('/subscribe', requireAuth, async (req, res) => {
     { upsert: true, new: true }
   );
 
+  console.log(`[Push] Subscribed user=${req.user.id}`);
   res.status(201).json({ ok: true });
 });
 

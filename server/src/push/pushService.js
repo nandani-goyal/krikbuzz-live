@@ -36,11 +36,13 @@ export async function sendWicketPush(ball) {
           { endpoint: sub.endpoint, keys: sub.keys },
           payload
         );
+        console.log(`[Push] Sent wicket alert to user=${sub.userId}`);
         await PushSubscription.updateOne(
           { _id: sub._id },
           { $set: { lastSentAt: new Date(now) } }
         );
       } catch (err) {
+        console.error(`[Push] Send failed status=${err.statusCode || 'unknown'} user=${sub.userId}`);
         if (err.statusCode === 404 || err.statusCode === 410) {
           await PushSubscription.deleteOne({ _id: sub._id });
         }

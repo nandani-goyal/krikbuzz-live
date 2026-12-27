@@ -20,9 +20,22 @@ import {
 } from '../commentary/commentaryService.js';
 import { buildTemplateCommentary } from '../commentary/templateCommentary.js';
 
+import { env } from '../config/env.js';
+import {
+  acquireLock,
+  INSTANCE_ID,
+  isRedisEnabled,
+  isRedisReady,
+  releaseLock,
+  renewLock,
+} from '../redis/client.js';
+
 const MATCH_ID = 'demo';
 const BALL_INTERVAL_MS = 2500;
 const MAX_CYCLES_TO_KEEP = 3;
+const LEADER_LOCK_KEY = 'krikbuzz:leader:demo';
+const LOCK_TTL_MS = 1500;
+const LOCK_RENEW_MS = 400;
 
 const script = generateMatchScript(20261224);
 
@@ -33,7 +46,19 @@ let state = {
 };
 
 let timer = null;
+let leaderTimer = null;
 let bowlingPromise = null;
+let isLeader = !isRedisEnabled();
+
+export async function syncStateFromDb() {
+  const lastBall = await Ball.findOne({ matchId: MATCH_ID }).sort({ seq: -1 }).lean();
+  if (lastBall) {
+    state.seq = lastBall.seq + 1;
+    state.scriptIndex = lastBall.seq % script.length;
+    state.cycle = state.scriptIndex === 0 ? lastBall.cycle + 1 : lastBall.cycle;
+  }
+  return lastBall;
+}
 
 export function getOpenOver() {
   if (state.scriptIndex === 0) {
@@ -61,17 +86,34 @@ export async function bowlNextBall() {
   }
 
   bowlingPromise = (async () => {
+    if (!isLeader) {
+      await syncStateFromDb();
+    }
+
     const template = script[state.scriptIndex];
     const currentScriptIndex = state.scriptIndex;
     const cachedCommentary = await getCachedCommentary(MATCH_ID, currentScriptIndex);
 
-    const ball = await Ball.create({
-      matchId: MATCH_ID,
-      seq: state.seq,
-      cycle: state.cycle,
-      ...template,
-      commentary: cachedCommentary,
-    });
+    let ball;
+    try {
+      ball = await Ball.create({
+        matchId: MATCH_ID,
+        seq: state.seq,
+        cycle: state.cycle,
+        ...template,
+        commentary: cachedCommentary,
+      });
+    } catch (err) {
+      if (err.code === 11000) {
+        if (isLeader) {
+          console.log(`[Leader] Lost leadership (port=${env.PORT}, instanceId=${INSTANCE_ID})`);
+        }
+        isLeader = false;
+        releaseLock(LEADER_LOCK_KEY, INSTANCE_ID).catch(() => {});
+        await syncStateFromDb();
+      }
+      throw err;
+    }
 
     broadcastBall(ball.toObject());
     if (template.wicket?.isWicket) {
@@ -167,20 +209,51 @@ export async function startSimulator() {
     { upsert: true, new: true }
   );
 
-  const lastBall = await Ball.findOne({ matchId: MATCH_ID }).sort({ seq: -1 }).lean();
-  if (lastBall) {
-    state.seq = lastBall.seq + 1;
-    state.scriptIndex = lastBall.seq % script.length;
-    state.cycle = state.scriptIndex === 0 ? lastBall.cycle + 1 : lastBall.cycle;
-  }
+  const lastBall = await syncStateFromDb();
 
   await settlePendingPredictions(MATCH_ID, getOpenOver());
 
-  if (timer) {
-    clearInterval(timer);
+  if (timer) clearInterval(timer);
+  if (leaderTimer) clearInterval(leaderTimer);
+
+  if (isRedisEnabled()) {
+    isLeader = false;
+    leaderTimer = setInterval(async () => {
+      if (!isRedisReady()) {
+        return;
+      }
+
+      if (isLeader) {
+        const renewed = await renewLock(LEADER_LOCK_KEY, INSTANCE_ID, LOCK_TTL_MS);
+        if (!renewed) {
+          isLeader = false;
+          console.log(`[Leader] Lost leadership (port=${env.PORT}, instanceId=${INSTANCE_ID})`);
+        }
+        return;
+      }
+
+      const acquired = await acquireLock(LEADER_LOCK_KEY, INSTANCE_ID, LOCK_TTL_MS);
+      if (acquired) {
+        const latest = await syncStateFromDb();
+        isLeader = true;
+        console.log(`[Leader] Became leader (port=${env.PORT}, instanceId=${INSTANCE_ID})`);
+        const overdue =
+          !latest || Date.now() - new Date(latest.createdAt).getTime() >= BALL_INTERVAL_MS;
+        if (overdue) {
+          bowlNextBall().catch((err) => {
+            console.error('Simulator error:', err.message);
+          });
+        }
+      }
+    }, LOCK_RENEW_MS);
+  } else {
+    isLeader = true;
   }
 
   timer = setInterval(() => {
+    if (!isLeader && isRedisReady()) {
+      return;
+    }
     bowlNextBall().catch((err) => {
       console.error('Simulator error:', err.message);
     });

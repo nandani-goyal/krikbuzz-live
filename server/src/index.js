@@ -15,7 +15,12 @@ import askRoutes from './routes/ask.js';
 import pushRoutes from './routes/push.js';
 import { seedAdmin } from './seed/admin.js';
 import { startSimulator } from './simulator/demoSimulator.js';
-import { setupBallSocket } from './ws/ballSocket.js';
+import {
+  handleRedisEvent,
+  setupBallSocket,
+  syncMissedFromDb,
+} from './ws/ballSocket.js';
+import { initRedis } from './redis/client.js';
 
 const app = express();
 
@@ -47,6 +52,13 @@ if (fs.existsSync(clientDist)) {
 async function start() {
   await mongoose.connect(env.MONGODB_URI);
   console.log('Connected to MongoDB');
+
+  await initRedis({
+    onEvent: handleRedisEvent,
+    onReconnect: () => {
+      syncMissedFromDb('demo').catch(() => {});
+    },
+  });
 
   await seedAdmin();
   await startSimulator();
