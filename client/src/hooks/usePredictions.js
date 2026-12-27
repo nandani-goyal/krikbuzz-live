@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { apiFetch } from '../utils/apiFetch.js';
 
 export function getClientOpenOver(latestBall) {
   if (!latestBall) {
@@ -73,11 +74,10 @@ export function usePredictions(matchId, latestBall, wsLeaderboard) {
     setStatusMessage('');
 
     try {
-      const res = await fetch(`/api/matches/${matchId}/predictions`, {
+      const res = await apiFetch(`/api/matches/${matchId}/predictions`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           innings: openOver.innings,

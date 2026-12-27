@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { apiFetch } from '../utils/apiFetch.js';
 
 export function useAsk(matchId) {
   const [answer, setAnswer] = useState('');
@@ -16,11 +17,10 @@ export function useAsk(matchId) {
     setError('');
 
     try {
-      const res = await fetch(`/api/matches/${matchId}/ask`, {
+      const res = await apiFetch(`/api/matches/${matchId}/ask`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ question }),
       });

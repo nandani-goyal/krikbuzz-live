@@ -203,7 +203,14 @@ export default function App() {
     setShowIntro(true);
   }
 
+  useEffect(() => {
+    const onExpired = () => setUser(null);
+    window.addEventListener('krikbuzz:auth-expired', onExpired);
+    return () => window.removeEventListener('krikbuzz:auth-expired', onExpired);
+  }, []);
+
   function handleLogout() {
+    fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
     localStorage.removeItem('krikbuzz_token');
     localStorage.removeItem('krikbuzz_user');
     setUser(null);

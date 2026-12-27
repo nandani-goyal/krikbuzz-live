@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { apiFetch } from '../utils/apiFetch.js';
 
 export function useChat(matchId, wsChatMessage) {
   const [messages, setMessages] = useState([]);
@@ -39,11 +40,10 @@ export function useChat(matchId, wsChatMessage) {
     setBlocked(false);
 
     try {
-      const res = await fetch(`/api/matches/${matchId}/chat`, {
+      const res = await apiFetch(`/api/matches/${matchId}/chat`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ text }),
       });

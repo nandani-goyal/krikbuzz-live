@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { apiFetch } from '../utils/apiFetch.js';
 
 function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -39,9 +40,7 @@ export function usePushAlerts(user) {
     let cancelled = false;
     Promise.all([
       navigator.serviceWorker.ready.then((reg) => reg.pushManager.getSubscription()),
-      fetch('/api/push/status', {
-        headers: { Authorization: `Bearer ${token}` },
-      }).then((r) => (r.ok ? r.json() : { subscribed: false })),
+      apiFetch('/api/push/status').then((r) => (r.ok ? r.json() : { subscribed: false })),
     ])
       .then(([sub, status]) => {
         if (!cancelled) {
@@ -80,9 +79,8 @@ export function usePushAlerts(user) {
       if (enabled) {
         const sub = await reg.pushManager.getSubscription();
         if (sub) await sub.unsubscribe();
-        const delRes = await fetch('/api/push/subscribe', {
+        const delRes = await apiFetch('/api/push/subscribe', {
           method: 'DELETE',
-          headers: { Authorization: `Bearer ${token}` },
         });
         if (!delRes.ok) {
           setMessage('Failed to turn off wicket alerts.');
@@ -111,11 +109,10 @@ export function usePushAlerts(user) {
         applicationServerKey: urlBase64ToUint8Array(publicKey),
       });
 
-      const res = await fetch('/api/push/subscribe', {
+      const res = await apiFetch('/api/push/subscribe', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(sub.toJSON()),
       });
